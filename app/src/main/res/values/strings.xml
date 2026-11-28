@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Actividad Final</string>
+    <string name="widget_description">Widget de actividad reciente con accesos para registrar acciones y ver el detalle.</string>
+</resources>
