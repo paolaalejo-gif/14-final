@@ -1,19 +1,25 @@
 package com.example.lab14final
 
 import android.app.Activity
-import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,9 +38,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class DetalleActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,9 +46,9 @@ class DetalleActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF0F172A)
+                    color = Color(0xFF0B1B33)
                 ) {
-                    PantallaDetalle()
+                    PantallaConsumo()
                 }
             }
         }
@@ -53,82 +56,213 @@ class DetalleActivity : ComponentActivity() {
 }
 
 @Composable
-fun PantallaDetalle() {
+fun PantallaConsumo() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var acciones by remember { mutableStateOf<List<String>>(emptyList()) }
+    var medicamentos by remember { mutableStateOf<List<Medicamento>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
     var actualizacion by remember { mutableStateOf(0) }
 
     LaunchedEffect(actualizacion) {
-        acciones = ActionsRepository.getActions(context)
+        medicamentos = MedicamentoRepository.getMedicamentos(context)
         cargando = false
     }
+
+    val (activos, tomasHoy) = MedicamentoRepository.resumen(medicamentos)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Actividad reciente",
+            text = "DispenSalud",
             style = MaterialTheme.typography.headlineMedium,
             color = Color.White,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
-
         Text(
-            text = "Últimas acciones guardadas",
-            color = Color(0xFF94A3B8),
+            text = "Consumo del día · pastillero inteligente",
+            color = Color(0xFF00B8F4),
+            style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        when {
-            cargando -> CircularProgressIndicator(color = Color(0xFF3B82F6))
+        if (cargando) {
+            Text(text = "Cargando datos del pastillero…", color = Color.White)
+        } else {
+            Resumen(activos = activos, tomasHoy = tomasHoy)
 
-            acciones.isEmpty() -> Text(
-                text = "Aún no hay acciones registradas.\nToca «Registrar nueva» para crear la primera.",
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Consumo último día a día",
+                style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
-                textAlign = TextAlign.Center
+                modifier = Modifier.fillMaxWidth()
             )
 
-            else -> acciones.forEachIndexed { indice, accion ->
-                Text(
-                    text = "${indice + 1}. $accion",
-                    color = Color.White,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Start
-                )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            GraficoConsumo(medicamentos)
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Medicamentos registrados",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            medicamentos.forEach { medicamento ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF123A5E), RoundedCornerShape(14.dp))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = "${medicamento.nombre} · ${medicamento.dosis}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    LinearProgressIndicator(
+                        progress = (medicamento.stock.coerceAtMost(30) / 30f).coerceIn(0f, 1f),
+                        color = Color(0xFF00B8F4),
+                        trackColor = Color(0xFF2A4A70),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Stock: ${medicamento.stock} und  ·  Hoy: ${medicamento.consumidoHoy} toma(s)",
+                        color = Color(0xFFBFD7EA),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                MedicamentoRepository.registrarToma(context, medicamento.nombre)
+                                FinalWidgetContent().updateAll(context)
+                                actualizacion++
+                            }
+                        }
+                    ) {
+                        Text(text = "Registrar toma")
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
             }
-        }
 
-        Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-        Button(
-            onClick = {
-                scope.launch {
-                    val hora = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-                    ActionsRepository.addAction(context, "$hora · Registro desde la app")
-                    FinalWidgetContent().updateAll(context)
-                    actualizacion++
-                }
+            Button(
+                onClick = { (context as? Activity)?.finish() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = "Volver al inicio")
             }
-        ) {
-            Text(text = "Registrar nueva")
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(12.dp))
+@Composable
+private fun Resumen(activos: Int, tomasHoy: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        TarjetaResumen(valor = activos.toString(), etiqueta = "Medicamentos")
+        TarjetaResumen(valor = tomasHoy.toString(), etiqueta = "Tomas hoy")
+    }
+}
 
-        Button(onClick = { (context as? Activity)?.finish() }) {
-            Text(text = "Volver")
+@Composable
+private fun TarjetaResumen(valor: String, etiqueta: String) {
+    Column(
+        modifier = Modifier
+            .background(Color(0xFF123A5E), RoundedCornerShape(14.dp))
+            .padding(horizontal = 28.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = valor,
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color(0xFF00B8F4)
+        )
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFFBFD7EA)
+        )
+    }
+}
+
+@Composable
+private fun GraficoConsumo(medicamentos: List<Medicamento>) {
+    val totales = MedicamentoRepository.DIAS.associateWith { dia ->
+        medicamentos.sumOf { it.historial[dia] ?: 0 }
+    }
+    val maximo = (totales.values.maxOrNull() ?: 1).coerceAtLeast(1)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        MedicamentoRepository.DIAS.forEach { dia ->
+            val valor = totales[dia] ?: 0
+            val altura = if (valor == 0) 4.dp else (88.dp * (valor.toFloat() / maximo))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .width(20.dp)
+                        .height(88.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(altura)
+                            .background(
+                                Color(0xFF00B8F4),
+                                RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
+                            )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = dia,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFBFD7EA)
+                )
+
+                Text(
+                    text = valor.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White
+                )
+            }
         }
     }
 }
