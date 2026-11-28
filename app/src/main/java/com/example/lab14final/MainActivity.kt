@@ -28,11 +28,14 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF0F172A)
+                    color = Color(0xFF0B1B33)
                 ) {
                     PantallaInicial(
-                        onVerDetalle = {
+                        onVerConsumo = {
                             startActivity(Intent(this@MainActivity, DetalleActivity::class.java))
+                        },
+                        onAgregar = {
+                            startActivity(Intent(this@MainActivity, AgregarMedicamentoActivity::class.java))
                         }
                     )
                 }
@@ -42,7 +45,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PantallaInicial(onVerDetalle: () -> Unit) {
+fun PantallaInicial(onVerConsumo: () -> Unit, onAgregar: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -51,24 +54,39 @@ fun PantallaInicial(onVerDetalle: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Actividad Final",
+            text = "DispenSalud",
             style = MaterialTheme.typography.headlineMedium,
             color = Color.White,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Agrega el widget desde el launcher para ver y registrar tus últimas acciones sin abrir la app.",
-            color = Color(0xFF94A3B8),
+            text = "Pastillero inteligente",
+            color = Color(0xFF00B8F4),
+            style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(onClick = onVerDetalle) {
-            Text(text = "Ver detalle")
+        Text(
+            text = "Agrega medicamentos desde el widget o revisa el consumo diario registrado por los sensores del pastillero.",
+            color = Color(0xFFBFD7EA),
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        Button(onClick = onVerConsumo) {
+            Text(text = "Ver consumo")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(onClick = onAgregar) {
+            Text(text = "Agregar medicamento")
         }
     }
 }

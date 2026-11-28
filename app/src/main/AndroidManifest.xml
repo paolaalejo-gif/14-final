@@ -22,6 +22,10 @@
             android:name=".DetalleActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".AgregarMedicamentoActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".FinalWidget"
             android:exported="true">

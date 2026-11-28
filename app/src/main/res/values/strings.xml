@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Actividad Final</string>
-    <string name="widget_description">Widget de actividad reciente con accesos para registrar acciones y ver el detalle.</string>
+    <string name="app_name">DispenSalud</string>
+    <string name="widget_description">Pastillero inteligente DispenSalud: agrega medicamentos y consulta el consumo diario.</string>
 </resources>
