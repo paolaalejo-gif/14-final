@@ -69,7 +69,7 @@ fun PantallaConsumo() {
         cargando = false
     }
 
-    val (activos, tomasHoy) = MedicamentoRepository.resumen(medicamentos)
+    val resumen = MedicamentoRepository.resumen(medicamentos)
 
     Column(
         modifier = Modifier
@@ -87,7 +87,7 @@ fun PantallaConsumo() {
         )
 
         Text(
-            text = "Consumo del día · pastillero inteligente",
+            text = "Seguimiento de tomas · pastillero inteligente",
             color = Color(0xFF00B8F4),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
@@ -98,12 +98,58 @@ fun PantallaConsumo() {
         if (cargando) {
             Text(text = "Cargando datos del pastillero…", color = Color.White)
         } else {
-            Resumen(activos = activos, tomasHoy = tomasHoy)
+            TarjetasResumen(resumen)
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Consumo último día a día",
+                text = if (resumen.completado) {
+                    "Completado · todas las tomas del día fueron registradas"
+                } else {
+                    "En progreso · faltan ${resumen.objetivo - resumen.tomasHoy} toma(s) para completar el día"
+                },
+                color = if (resumen.completado) Color(0xFF34D399) else Color(0xFFBFD7EA),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = resumen.progreso,
+                color = if (resumen.completado) Color(0xFF34D399) else Color(0xFF00B8F4),
+                trackColor = Color(0xFF2A4A70),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "El dispensador envía lecturas parciales. Actualizar registra solo una dosis pendiente; las demás se conservan.",
+                color = Color(0xFFBFD7EA),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    scope.launch {
+                        MedicamentoRepository.registrarTomaAutomatica(context)
+                        FinalWidgetContent().updateAll(context)
+                        actualizacion++
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = "Actualizar")
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Consumo día a día",
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
                 modifier = Modifier.fillMaxWidth()
@@ -149,24 +195,10 @@ fun PantallaConsumo() {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Stock: ${medicamento.stock} und  ·  Hoy: ${medicamento.consumidoHoy} toma(s)",
+                        text = "Stock: ${medicamento.stock} und  ·  Hoy: ${medicamento.consumidoHoy}/${medicamento.objetivoDiario} toma(s)",
                         color = Color(0xFFBFD7EA),
                         style = MaterialTheme.typography.bodySmall
                     )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                MedicamentoRepository.registrarToma(context, medicamento.nombre)
-                                FinalWidgetContent().updateAll(context)
-                                actualizacion++
-                            }
-                        }
-                    ) {
-                        Text(text = "Registrar toma")
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -185,13 +217,17 @@ fun PantallaConsumo() {
 }
 
 @Composable
-private fun Resumen(activos: Int, tomasHoy: Int) {
+private fun TarjetasResumen(resumen: Resumen) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        TarjetaResumen(valor = activos.toString(), etiqueta = "Medicamentos")
-        TarjetaResumen(valor = tomasHoy.toString(), etiqueta = "Tomas hoy")
+        TarjetaResumen(valor = resumen.activos.toString(), etiqueta = "Medicamentos")
+        TarjetaResumen(
+            valor = "${resumen.tomasHoy}/${resumen.objetivo}",
+            etiqueta = "Tomas hoy"
+        )
+        TarjetaResumen(valor = resumen.stockTotal.toString(), etiqueta = "Stock total")
     }
 }
 
@@ -200,7 +236,7 @@ private fun TarjetaResumen(valor: String, etiqueta: String) {
     Column(
         modifier = Modifier
             .background(Color(0xFF123A5E), RoundedCornerShape(14.dp))
-            .padding(horizontal = 28.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(

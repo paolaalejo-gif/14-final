@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,7 +41,9 @@ class AgregarMedicamentoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = darkColorScheme(primary = Color(0xFF00B8F4))
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = Color(0xFF0B1B33)
@@ -91,6 +95,7 @@ fun PantallaAgregarMedicamento() {
             onValueChange = { nombre = it },
             label = { Text("Nombre") },
             singleLine = true,
+            textStyle = LocalTextStyle.current.copy(color = Color.White),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -101,6 +106,7 @@ fun PantallaAgregarMedicamento() {
             onValueChange = { dosis = it },
             label = { Text("Dosis, ej. 500 mg") },
             singleLine = true,
+            textStyle = LocalTextStyle.current.copy(color = Color.White),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -112,6 +118,7 @@ fun PantallaAgregarMedicamento() {
             label = { Text("Cantidad disponible") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            textStyle = LocalTextStyle.current.copy(color = Color.White),
             modifier = Modifier.fillMaxWidth()
         )
 

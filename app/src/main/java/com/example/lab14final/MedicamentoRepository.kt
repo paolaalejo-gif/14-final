@@ -10,15 +10,39 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 data class Medicamento(
     val nombre: String,
     val dosis: String,
     val stock: Int,
     val consumidoHoy: Int,
+    val objetivoDiario: Int,
     val historial: Map<String, Int>
 )
+
+data class ProximaDosis(
+    val hora: String,
+    val medicamento: String,
+    val dosis: String,
+    val manana: Boolean
+)
+
+data class Resumen(
+    val activos: Int,
+    val tomasHoy: Int,
+    val objetivo: Int,
+    val stockTotal: Int
+) {
+    val progreso: Float
+        get() = if (objetivo == 0) 0f else (tomasHoy.toFloat() / objetivo).coerceIn(0f, 1f)
+
+    val completado: Boolean
+        get() = objetivo > 0 && tomasHoy >= objetivo
+}
 
 private val Context.medicamentosDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "dispensalud_prefs"
@@ -52,6 +76,7 @@ object MedicamentoRepository {
                 dosis = dosis.trim(),
                 stock = stock,
                 consumidoHoy = 0,
+                objetivoDiario = 1,
                 historial = DIAS.associateWith { 0 }
             )
         )
@@ -77,10 +102,50 @@ object MedicamentoRepository {
         guardar(context, actualizados)
     }
 
-    fun resumen(medicamentos: List<Medicamento>): Pair<Int, Int> {
-        val activos = medicamentos.size
-        val tomasHoy = medicamentos.sumOf { it.consumidoHoy }
-        return activos to tomasHoy
+    suspend fun registrarTomaAutomatica(context: Context) {
+        val actuales = getMedicamentos(context)
+        val pendiente = actuales.firstOrNull { it.consumidoHoy < it.objetivoDiario }
+            ?: actuales.firstOrNull()
+            ?: return
+        registrarToma(context, pendiente.nombre)
+    }
+
+    fun resumen(medicamentos: List<Medicamento>): Resumen {
+        return Resumen(
+            activos = medicamentos.size,
+            tomasHoy = medicamentos.sumOf { it.consumidoHoy },
+            objetivo = medicamentos.sumOf { it.objetivoDiario },
+            stockTotal = medicamentos.sumOf { it.stock }
+        )
+    }
+
+    fun proximaDosis(medicamentos: List<Medicamento>): ProximaDosis? {
+        val ahora = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val horarios = listOf("08:00", "14:00", "20:00")
+
+        val pendientes = medicamentos.filter { it.consumidoHoy < it.objetivoDiario }
+        if (pendientes.isEmpty()) return null
+
+        val candidatas = mutableListOf<ProximaDosis>()
+        pendientes.forEach { medicamento ->
+            val inicio = medicamento.consumidoHoy.coerceAtMost(medicamento.objetivoDiario - 1)
+            for (i in inicio until medicamento.objetivoDiario) {
+                candidatas.add(
+                    ProximaDosis(
+                        hora = horarios.getOrNull(i) ?: horarios.last(),
+                        medicamento = medicamento.nombre,
+                        dosis = medicamento.dosis,
+                        manana = false
+                    )
+                )
+            }
+        }
+
+        val deHoy = candidatas.filter { it.hora > ahora }.minByOrNull { it.hora }
+        if (deHoy != null) return deHoy
+
+        val primera = candidatas.minByOrNull { it.hora } ?: return null
+        return primera.copy(hora = horarios.first(), manana = true)
     }
 
     private suspend fun guardar(context: Context, medicamentos: List<Medicamento>) {
@@ -92,6 +157,7 @@ object MedicamentoRepository {
                 .put("dosis", medicamento.dosis)
                 .put("stock", medicamento.stock)
                 .put("consumidoHoy", medicamento.consumidoHoy)
+                .put("objetivoDiario", medicamento.objetivoDiario)
 
             val historial = JSONObject()
             medicamento.historial.forEach { (dia, cantidad) ->
@@ -122,6 +188,7 @@ object MedicamentoRepository {
                     dosis = objeto.optString("dosis", ""),
                     stock = objeto.optInt("stock", 0),
                     consumidoHoy = objeto.optInt("consumidoHoy", 0),
+                    objetivoDiario = objeto.optInt("objetivoDiario", 1),
                     historial = historial
                 )
             )
@@ -138,17 +205,19 @@ object MedicamentoRepository {
                 nombre = "Paracetamol",
                 dosis = "500 mg",
                 stock = 18,
-                consumidoHoy = 2,
+                consumidoHoy = 1,
+                objetivoDiario = 2,
                 historial = mapOf(
                     "LUN" to 3, "MAR" to 2, "MIÉ" to 4,
                     "JUE" to 1, "VIE" to 3, "SÁB" to 2, "DOM" to 2
-                ).actualizado(hoy, 2)
+                ).actualizado(hoy, 1)
             ),
             Medicamento(
                 nombre = "Losartán",
                 dosis = "50 mg",
                 stock = 11,
                 consumidoHoy = 1,
+                objetivoDiario = 1,
                 historial = mapOf(
                     "LUN" to 1, "MAR" to 1, "MIÉ" to 2,
                     "JUE" to 1, "VIE" to 1, "SÁB" to 0, "DOM" to 1
@@ -158,11 +227,12 @@ object MedicamentoRepository {
                 nombre = "Vitamina D",
                 dosis = "1000 UI",
                 stock = 24,
-                consumidoHoy = 1,
+                consumidoHoy = 0,
+                objetivoDiario = 1,
                 historial = mapOf(
                     "LUN" to 1, "MAR" to 0, "MIÉ" to 1,
                     "JUE" to 1, "VIE" to 1, "SÁB" to 1, "DOM" to 1
-                ).actualizado(hoy, 1)
+                ).actualizado(hoy, 0)
             )
         )
     }
